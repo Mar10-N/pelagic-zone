@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Pelagic Zone 3D</title>
+<script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap');
+  * { box-sizing: border-box; font-family: 'Inter', sans-serif; margin: 0; padding: 0; }
+  body { overflow: hidden; background: #000f20; }
+  button { outline: none; font-family: inherit; }
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-thumb { background: #224466; border-radius: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  @keyframes fadeSlideIn {
+    from { opacity: 0; transform: translateY(16px) scale(0.97); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes waveShift {
+    from { background-position: 0 0; }
+    to   { background-position: 60px 0; }
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useRef, useEffect, useCallback } = React;
+
+const LAYERS = [
+  {
+    id: "epipelagic", name: "EPIPELAGIC", depth: "0 – 200 m", depthRange: [0,200],
+    color: "#004d80", darkColor: "#003d66", lightColor: "#0099cc",
+    description: "The sunlit zone where photosynthesis occurs. Rich with life and light, this vibrant surface layer hosts the most diverse marine ecosystem.",
+    temperature: "10°C – 30°C", light: "Full sunlight", pressure: "1 – 20 atm",
+    species: [
+      { name:"Common Dolphin", scientificName:"Delphinus delphis", emoji:"🐬", color:"#4fc3f7",
+        description:"Highly intelligent social mammals known for riding bow waves of ships.",
+        size:"1.5 – 2.4 m", diet:"Fish, squid", depth:"0 – 200 m",
+        funFact:"Dolphins sleep with one eye open, keeping half their brain awake to watch for danger!" },
+      { name:"Whale Shark", scientificName:"Rhincodon typus", emoji:"🦈", color:"#1565c0",
+        description:"The largest fish in the ocean, this gentle giant filters massive amounts of water to eat tiny plankton and small fish.",
+        size:"5.5 – 12 m", diet:"Plankton, krill, small fish", depth:"0 – 200 m",
+        funFact:"A whale shark's mouth can be up to 1.5 meters wide, yet they eat only tiny plankton!" },
+      { name:"Flying Fish", scientificName:"Exocoetidae", emoji:"🐟", color:"#80deea",
+        description:"These remarkable fish can leap from the water and glide through the air for hundreds of meters.",
+        size:"20 – 45 cm", diet:"Plankton, algae", depth:"0 – 200 m",
+        funFact:"Flying fish can glide up to 200 meters through the air at speeds of 70 km/h!" },
+      { name:"Jellyfish", scientificName:"Medusozoa", emoji:"🪼", color:"#ce93d8",
+        description:"Ancient ocean drifters floating in Earth's oceans for over 500 million years.",
+        size:"2 cm – 2 m", diet:"Zooplankton, small fish", depth:"0 – 200 m",
+        funFact:"Jellyfish are 95% water and have survived 5 mass extinctions on Earth!" },
+      { name:"Sea Turtle", scientificName:"Cheloniidae", emoji:"🐢", color:"#66bb6a",
+        description:"Ancient mariners that have roamed Earth's oceans for over 100 million years.",
+        size:"60 cm – 2.2 m", diet:"Jellyfish, seagrass, fish", depth:"0 – 200 m",
+        funFact:"Sea turtles return to the exact beach where they were born to lay their own eggs!" },
+    ]
+  },
+  {
+    id: "mesopelagic", name: "MESOPELAGIC", depth: "200 – 1,000 m", depthRange: [200,1000],
+    color: "#003d66", darkColor: "#002d4d", lightColor: "#006699",
+    description: "The twilight zone where sunlight barely penetrates. Bioluminescent creatures create their own light in this mysterious mid-water realm.",
+    temperature: "5°C – 10°C", light: "Dim twilight", pressure: "20 – 100 atm",
+    species: [
+      { name:"Lanternfish", scientificName:"Myctophidae", emoji:"🐠", color:"#ffd54f",
+        description:"One of the most abundant fish on Earth, performing the largest daily migration on the planet.",
+        size:"2 – 30 cm", diet:"Zooplankton", depth:"200 – 1,000 m",
+        funFact:"Lanternfish biomass may equal all other deep sea fish combined — billions of tons!" },
+      { name:"Siphonophore", scientificName:"Siphonophorae", emoji:"✨", color:"#b2dfdb",
+        description:"Colonial organisms that can reach over 40 meters in length, making them the longest animals on Earth.",
+        size:"Up to 40 m", diet:"Small fish, crustaceans", depth:"200 – 1,000 m",
+        funFact:"Some siphonophores are longer than blue whales, making them Earth's longest animals!" },
+      { name:"Viperfish", scientificName:"Chauliodus sloani", emoji:"🐡", color:"#78909c",
+        description:"Armed with enormous fang-like teeth and a bioluminescent lure, a ferocious ambush predator.",
+        size:"30 – 60 cm", diet:"Fish, crustaceans", depth:"200 – 1,000 m",
+        funFact:"A viperfish's teeth are so long it cannot close its mouth — they curve back near the eyes!" },
+      { name:"Hatchetfish", scientificName:"Sternoptychinae", emoji:"🐟", color:"#90a4ae",
+        description:"These flat, silvery fish produce light from their bellies to match the faint sunlight above.",
+        size:"2 – 12 cm", diet:"Zooplankton, copepods", depth:"200 – 600 m",
+        funFact:"Hatchetfish use bioluminescence to match the light above them, becoming invisible to predators below!" },
+    ]
+  },
+  {
+    id: "bathypelagic", name: "BATHYPELAGIC", depth: "1,000 – 4,000 m", depthRange: [1000,4000],
+    color: "#002d4d", darkColor: "#001d33", lightColor: "#005580",
+    description: "The midnight zone — completely dark, cold, and under crushing pressure. Strange bioluminescent creatures navigate this eternal darkness.",
+    temperature: "0°C – 4°C", light: "Total darkness", pressure: "100 – 400 atm",
+    species: [
+      { name:"Anglerfish", scientificName:"Lophiiformes", emoji:"🎣", color:"#ff7043",
+        description:"The deep's most infamous hunter, dangling a bioluminescent lure to attract prey in total darkness.",
+        size:"8 – 100 cm", diet:"Fish, squid, shrimp", depth:"1,000 – 4,000 m",
+        funFact:"Male anglerfish fuse permanently with females, sharing their bloodstream for life!" },
+      { name:"Sperm Whale", scientificName:"Physeter macrocephalus", emoji:"🐋", color:"#546e7a",
+        description:"The deepest-diving mammal, plunging to hunt giant squid and holding breath for over 90 minutes.",
+        size:"15 – 18 m", diet:"Giant squid, fish", depth:"200 – 3,000 m",
+        funFact:"Sperm whales have the largest brain of any animal ever to have lived on Earth!" },
+      { name:"Giant Squid", scientificName:"Architeuthis dux", emoji:"🦑", color:"#e57373",
+        description:"The legendary sea monster of sailors' tales — eyes the size of dinner plates, tentacles 13 meters long.",
+        size:"5 – 13 m", diet:"Fish, other squid", depth:"1,000 – 3,000 m",
+        funFact:"Giant squids have the largest eyes of any living animal — up to 30 cm across!" },
+      { name:"Barreleye Fish", scientificName:"Macropinna microstoma", emoji:"🐠", color:"#a5d6a7",
+        description:"One of the ocean's most alien-looking creatures, with a transparent head and rotating barrel eyes.",
+        size:"10 – 15 cm", diet:"Jellyfish, siphonophores", depth:"600 – 2,500 m",
+        funFact:"The barreleye fish's transparent head is filled with fluid — its eyes are inside its head pointing up!" },
+    ]
+  },
+  {
+    id: "abyssopelagic", name: "ABYSSOPELAGIC", depth: "4,000 – 6,000 m", depthRange: [4000,6000],
+    color: "#001d33", darkColor: "#000d1a", lightColor: "#003366",
+    description: "The abyss — one of the most hostile environments on Earth. Near-freezing temperatures, crushing pressure, and complete darkness.",
+    temperature: "2°C – 3°C", light: "Zero light", pressure: "400 – 600 atm",
+    species: [
+      { name:"Vampire Squid", scientificName:"Vampyroteuthis infernalis", emoji:"🦑", color:"#7e57c2",
+        description:"Not a true squid or octopus, but its own unique creature that feeds on marine snow.",
+        size:"15 – 30 cm", diet:"Marine snow, detritus", depth:"600 – 4,000 m",
+        funFact:"The vampire squid can turn itself inside out to hide its suckers and appear less threatening!" },
+      { name:"Dumbo Octopus", scientificName:"Grimpoteuthis", emoji:"🐙", color:"#ff8a65",
+        description:"Named after Disney's flying elephant, flapping ear-like fins to swim gracefully through abyssal depths.",
+        size:"20 – 180 cm", diet:"Crustaceans, worms", depth:"3,000 – 5,000 m",
+        funFact:"Dumbo octopuses can survive at the deepest depths of any known octopus — 7,000 meters!" },
+      { name:"Sea Cucumber", scientificName:"Holothuroidea", emoji:"🥒", color:"#bcaaa4",
+        description:"In the abyss, sea cucumbers dominate, making up 90% of biomass on the ocean floor.",
+        size:"10 – 90 cm", diet:"Detritus, marine snow", depth:"0 – 6,000 m",
+        funFact:"Sea cucumbers breathe through their bottoms and can expel their organs as a defense!" },
+    ]
+  },
+  {
+    id: "hadopelagic", name: "HADOPELAGIC", depth: "6,000 – 11,000 m", depthRange: [6000,11000],
+    color: "#000d1a", darkColor: "#00080f", lightColor: "#002244",
+    description: "The hadal zone — Earth's deepest trenches. This unexplored frontier hosts life adapted to the most extreme conditions on the planet.",
+    temperature: "1°C – 4°C", light: "Absolute darkness", pressure: "600 – 1,100 atm",
+    species: [
+      { name:"Snailfish", scientificName:"Pseudoliparis swirei", emoji:"🐟", color:"#f0f4c3",
+        description:"The deepest-living fish ever discovered, found 8,336 meters below the Pacific surface.",
+        size:"15 – 30 cm", diet:"Amphipods, crustaceans", depth:"6,000 – 8,400 m",
+        funFact:"The Mariana snailfish is the deepest living fish ever found — nearly 8.4 km below the surface!" },
+      { name:"Hadal Amphipod", scientificName:"Hirondellea gigas", emoji:"🦐", color:"#fff9c4",
+        description:"Shrimp-like scavengers that thrive in the deepest trenches, stripping carcasses in hours.",
+        size:"2 – 7 cm", diet:"Organic matter, carcasses", depth:"8,000 – 11,000 m",
+        funFact:"Hadal amphipods live where pressure equals 50 jumbo jets stacked on your body!" },
+      { name:"Deep Sea Bacteria", scientificName:"Extremophile bacteria", emoji:"🔬", color:"#e1f5fe",
+        description:"Microscopic organisms that thrive without sunlight, feeding on chemicals from hydrothermal vents.",
+        size:"Microscopic", diet:"Hydrogen sulfide, methane", depth:"0 – 11,000 m",
+        funFact:"Deep sea bacteria survive at temperatures up to 121°C near hydrothermal vents!" },
+    ]
+  },
+];
+
+const STYLES = [
+  { bg:"#004d80", top:"#0099cc", side:"#003d66", text:"#00ccff", border:"#0099cc" },
+  { bg:"#003d66", top:"#0077aa", side:"#002d4d", text:"#0099cc", border:"#006699" },
+  { bg:"#002d4d", top:"#005580", side:"#001d33", text:"#0077aa", border:"#005580" },
+  { bg:"#001d33", top:"#003366", side:"#000d1a", text:"#0055aa", border:"#003366" },
+  { bg:"#000d1a", top:"#002244", side:"#00080f", text:"#003388", border:"#002244" },
+];
+
+/* ── Animated particle background ── */
+function Background() {
+  const ref = useRef(null);
+  useEffect(() => {
+    const c = ref.current;
+    const ctx = c.getContext("2d");
+    const resize = () => { c.width = innerWidth; c.height = innerHeight; };
+    resize();
+    window.addEventListener("resize", resize);
+    let id, t = 0;
+    const pts = Array.from({length:60}, () => ({
+      x: Math.random()*innerWidth, y: Math.random()*innerHeight,
+      r: 0.5+Math.random()*2, speed: 0.05+Math.random()*0.15,
+      drift: (Math.random()-0.5)*0.3, alpha: 0.1+Math.random()*0.3,
+      phase: Math.random()*Math.PI*2
+    }));
+    const draw = () => {
+      t += 0.005;
+      const w = c.width, h = c.height;
+      const g = ctx.createLinearGradient(0,0,0,h);
+      g.addColorStop(0,"#001830"); g.addColorStop(0.3,"#001220");
+      g.addColorStop(0.6,"#000a14"); g.addColorStop(1,"#000408");
+      ctx.fillStyle = g; ctx.fillRect(0,0,w,h);
+      for(let i=0;i<4;i++){
+        const x=(Math.sin(t*0.3+i*1.57)*0.35+0.5)*w;
+        const rg=ctx.createRadialGradient(x,h*0.05,0,x,h*0.4,w*0.4);
+        rg.addColorStop(0,`rgba(0,160,220,${0.06+Math.sin(t+i)*0.02})`);
+        rg.addColorStop(1,"rgba(0,0,0,0)");
+        ctx.fillStyle=rg; ctx.fillRect(0,0,w,h);
+      }
+      pts.forEach(p=>{
+        p.y+=p.speed; p.x+=p.drift+Math.sin(t*0.8+p.phase)*0.15;
+        if(p.y>h+5){p.y=-5;p.x=Math.random()*w;}
+        if(p.x<0)p.x=w; if(p.x>w)p.x=0;
+        ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+        ctx.fillStyle=`rgba(120,200,255,${p.alpha*(0.8+Math.sin(t*2+p.phase)*0.2)})`;
+        ctx.fill();
+      });
+      id = requestAnimationFrame(draw);
+    };
+    draw();
+    return ()=>{ cancelAnimationFrame(id); window.removeEventListener("resize",resize); };
+  }, []);
+  return <canvas ref={ref} style={{position:"fixed",top:0,left:0,width:"100%",height:"100%",zIndex:0,pointerEvents:"none"}} />;
+}
+
+/* ── Right-side species info panel ── */
+function SpeciesCard({ layer, onClose }) {
+  const [sel, setSel] = useState(null);
+  useEffect(() => setSel(null), [layer]);
+  return (
+    <div style={{position:"absolute",right:16,top:"50%",transform:"translateY(-50%)",width:300,maxHeight:"82vh",display:"flex",flexDirection:"column",background:"rgba(0,15,40,0.93)",backdropFilter:"blur(16px)",border:"1px solid rgba(100,200,255,0.35)",borderRadius:16,overflow:"hidden",boxShadow:"0 0 40px rgba(0,100,200,0.2)",animation:"fadeSlideIn .35s ease-out",pointerEvents:"all"}}>
+      <div style={{padding:"14px 18px",borderBottom:"1px solid rgba(100,200,255,0.15)",display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}>
+        <div>
+          <div style={{fontWeight:900,fontSize:15,color:"#cceeff",letterSpacing:"0.1em"}}>{layer.name}</div>
+          <div style={{fontSize:11,color:"#4488aa",marginTop:2}}>{layer.depth}</div>
+        </div>
+        <button onClick={onClose} style={{width:28,height:28,borderRadius:"50%",border:"1px solid rgba(100,200,255,0.2)",background:"rgba(0,50,100,0.4)",color:"#6699aa",cursor:"pointer",fontSize:14,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>✕</button>
+      </div>
+      <div style={{padding:"12px 18px",borderBottom:"1px solid rgba(100,200,255,0.08)"}}>
+        <p style={{fontSize:11,color:"#88bbdd",lineHeight:1.6,margin:0}}>{layer.description}</p>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:6,marginTop:10}}>
+          {[{l:"temperature",v:layer.temperature},{l:"Light",v:layer.light},{l:"Pressure.",v:layer.pressure}].map(x=>(
+            <div key={x.l} style={{background:"rgba(0,40,80,0.5)",borderRadius:8,padding:"6px 4px",textAlign:"center"}}>
+              <div style={{fontSize:10,color:"#5599cc",fontWeight:600,marginBottom:2}}>{x.l}</div>
+              <div style={{fontSize:10,color:"#99ccee"}}>{x.v}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div style={{overflowY:"auto",flex:1,padding:"12px 14px"}}>
+        {!sel ? (
+          <>
+            <div style={{fontSize:10,fontWeight:700,color:"#4477aa",letterSpacing:"0.15em",marginBottom:10}}>SPECIES IN THIS ZONE</div>
+            <div style={{display:"flex",flexDirection:"column",gap:8}}>
+              {layer.species.map((sp,i)=>(
+                <button key={i} onClick={()=>setSel(sp)}
+                  style={{display:"flex",alignItems:"center",gap:10,background:"rgba(0,35,70,0.6)",border:"1px solid rgba(100,180,255,0.15)",borderRadius:12,padding:"10px 12px",cursor:"pointer",textAlign:"left",width:"100%",transition:"all .2s"}}
+                  onMouseEnter={e=>{e.currentTarget.style.background="rgba(0,55,110,0.7)";e.currentTarget.style.borderColor="rgba(100,200,255,0.4)";}}
+                  onMouseLeave={e=>{e.currentTarget.style.background="rgba(0,35,70,0.6)";e.currentTarget.style.borderColor="rgba(100,180,255,0.15)";}}
+                >
+                  <div style={{width:40,height:40,borderRadius:10,background:`${sp.color}18`,border:`1px solid ${sp.color}33`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:22,flexShrink:0}}>{sp.emoji}</div>
+                  <div style={{minWidth:0}}>
+                    <div style={{fontSize:13,fontWeight:700,color:"#ddeeff",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{sp.name}</div>
+                    <div style={{fontSize:10,color:"#4466aa",fontStyle:"italic",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{sp.scientificName}</div>
+                  </div>
+                  <div style={{marginLeft:"auto",color:"#446688",fontSize:14,flexShrink:0}}>›</div>
+                </button>
+              ))}
+            </div>
+          </>
+        ) : (
+          <>
+            <button onClick={()=>setSel(null)} style={{display:"flex",alignItems:"center",gap:6,background:"none",border:"none",color:"#4488aa",cursor:"pointer",fontSize:11,marginBottom:14,padding:0}}>‹ Back to species</button>
+            <div style={{background:`${sel.color}14`,border:`1px solid ${sel.color}33`,borderRadius:16,padding:"16px 12px",textAlign:"center",marginBottom:14}}>
+              <div style={{fontSize:56,marginBottom:8,lineHeight:1}}>{sel.emoji}</div>
+              <div style={{fontSize:16,fontWeight:800,color:"#ddeeff"}}>{sel.name}</div>
+              <div style={{fontSize:11,color:"#4466aa",fontStyle:"italic",marginTop:3}}>{sel.scientificName}</div>
+            </div>
+            <p style={{fontSize:11,color:"#99ccdd",lineHeight:1.7,marginBottom:12}}>{sel.description}</p>
+            <div style={{display:"flex",flexDirection:"column",gap:6,marginBottom:12}}>
+              {[["Size",sel.size],["Diet",sel.diet],["Depth",sel.depth]].map(([k,v])=>(
+                <div key={k} style={{display:"flex",justifyContent:"space-between",background:"rgba(0,35,70,0.5)",border:"1px solid rgba(100,180,255,0.1)",borderRadius:8,padding:"7px 12px"}}>
+                  <span style={{fontSize:11,color:"#4477aa"}}>{k}</span>
+                  <span style={{fontSize:11,fontWeight:600,color:"#99ccee"}}>{v}</span>
+                </div>
+              ))}
+            </div>
+            <div style={{background:"rgba(255,200,50,0.07)",border:"1px solid rgba(255,200,50,0.2)",borderRadius:12,padding:"10px 12px"}}>
+              <div style={{fontSize:10,fontWeight:700,color:"#ffd54f",marginBottom:5}}>Fun Fact</div>
+              <p style={{fontSize:11,color:"#ffecb3",lineHeight:1.6,margin:0}}>{sel.funFact}</p>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ── Left-side zone legend ── */
+function ZoneLegend({ active, onSelect }) {
+  const dots = ["#00ccff","#0099cc","#0077aa","#0055aa","#003388"];
+  return (
+    <div style={{position:"absolute",left:14,top:"50%",transform:"translateY(-50%)",width:210}}>
+      <div style={{fontSize:10,fontWeight:700,color:"#336688",letterSpacing:"0.15em",marginBottom:4}}>PELAGIC ZONES</div>
+      <div style={{fontSize:10,color:"#224455",marginBottom:12}}>Click to explore</div>
+      <div style={{display:"flex",flexDirection:"column",gap:7}}>
+        {LAYERS.map((layer,i)=>{
+          const on = active===layer.id;
+          return (
+            <button key={layer.id} onClick={()=>onSelect(layer)}
+              style={{display:"flex",alignItems:"center",gap:10,background:on?`rgba(0,${80-i*15},${160-i*25},0.3)`:"rgba(0,15,35,0.6)",border:`1px solid ${on?dots[i]+"88":"rgba(40,80,110,0.3)"}`,borderRadius:10,padding:"8px 10px",cursor:"pointer",textAlign:"left",width:"100%",transition:"all .2s",pointerEvents:"all"}}
+            >
+              <div style={{width:9,height:9,borderRadius:"50%",background:dots[i],flexShrink:0,boxShadow:on?`0 0 8px ${dots[i]}`:"none"}} />
+              <div>
+                <div style={{fontSize:11,fontWeight:700,color:on?"#cceeff":"#5588aa",letterSpacing:"0.06em"}}>{layer.name}</div>
+                <div style={{fontSize:10,color:on?"#7799bb":"#334455",marginTop:1}}>{layer.depth}</div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+      <div style={{marginTop:14,paddingTop:12,borderTop:"1px solid rgba(40,80,110,0.3)",fontSize:10,color:"#2a3f50",lineHeight:1.6}}>
+        Drag to rotate · Scroll to zoom · Click to explore
+      </div>
+    </div>
+  );
+}
+
+/* ── Generate animated emoji dots per layer ── */
+function genDots(layer) {
+  return layer.species.flatMap((sp,i)=>
+    Array.from({length:2},(_,j)=>({
+      x: 15+((i*65+j*40+i*j*10)%270),
+      y: 12+((i*35+j*18)%44),
+      emoji: sp.emoji,
+      size: 17+(i+j)*3,
+      speedX: ((i%2===0?1:-1)*(0.25+j*0.1)),
+      phase: (i+j)*1.1,
+    }))
+  );
+}
+
+/* ── Main 3D cube — all 6 faces per slab ── */
+function OceanCube({ active, onClick }) {
+  const [rotX, setRotX] = useState(22);
+  const [rotY, setRotY] = useState(-28);
+  const [zoom, setZoom] = useState(1);
+  const [drag, setDrag] = useState(false);
+  const last = useRef({x:0,y:0});
+  const tRef = useRef(0);
+  const dots = useRef({});
+  const [tick, setTick] = useState(0);
+
+  useEffect(()=>{ LAYERS.forEach(l=>{ dots.current[l.id]=genDots(l); }); },[]);
+
+  useEffect(()=>{
+    let af, prev = performance.now();
+    const loop = now => {
+      const dt=(now-prev)/1000; prev=now; tRef.current+=dt;
+      const t=tRef.current;
+      Object.values(dots.current).forEach(arr=>arr.forEach(d=>{
+        d.x += d.speedX*0.5+Math.sin(t*0.7+d.phase)*0.25;
+        d.y += Math.sin(t*0.5+d.phase)*0.06;
+        if(d.x<-10)d.x=300; if(d.x>305)d.x=-10;
+        if(d.y<5)d.y=5; if(d.y>55)d.y=55;
+      }));
+      setTick(n=>n+1);
+      af=requestAnimationFrame(loop);
+    };
+    af=requestAnimationFrame(loop);
+    return ()=>cancelAnimationFrame(af);
+  },[]);
+
+  const onDown = useCallback(e=>{
+    setDrag(true);
+    const p="touches"in e?e.touches[0]:e;
+    last.current={x:p.clientX,y:p.clientY};
+  },[]);
+
+  const onMove = useCallback(e=>{
+    if(!drag)return;
+    const p="touches"in e?e.touches[0]:e;
+    const dx=p.clientX-last.current.x, dy=p.clientY-last.current.y;
+    setRotY(r=>r+dx*0.4);
+    setRotX(r=>Math.max(-12,Math.min(50,r-dy*0.4)));
+    last.current={x:p.clientX,y:p.clientY};
+  },[drag]);
+
+  const onUp = useCallback(()=>setDrag(false),[]);
+
+  const onWheel = useCallback(e=>{
+    e.preventDefault();
+    setZoom(z=>Math.max(0.55,Math.min(2.2,z-e.deltaY*0.001)));
+  },[]);
+
+  // Slab dimensions: W = width, H = height, D = depth
+  const H=82, W=318, D=110;
+  const total=LAYERS.length*H;
+
+  return (
+    <div style={{width:"100%",height:"100%",display:"flex",alignItems:"center",justifyContent:"center",cursor:drag?"grabbing":"grab",userSelect:"none"}}
+      onMouseDown={onDown} onMouseMove={onMove} onMouseUp={onUp} onMouseLeave={onUp}
+      onTouchStart={onDown} onTouchMove={onMove} onTouchEnd={onUp}
+      onWheel={onWheel}
+    >
+      <div style={{perspective:1100,perspectiveOrigin:"50% 50%",transform:`scale(${zoom})`}}>
+        <div style={{transformStyle:"preserve-3d",transform:`rotateX(${rotX}deg) rotateY(${rotY}deg)`,transition:drag?"none":"transform .28s ease-out",position:"relative",width:W,height:total}}>
+          {LAYERS.map((layer,i)=>{
+            const s=STYLES[i], on=active===layer.id;
+            const yOff=i*H-total/2;
+            const dd=dots.current[layer.id]||[];
+            const glow=on?`0 0 25px ${s.top}55,0 0 50px ${s.top}22`:"none";
+
+            return (
+              <div key={layer.id} style={{position:"absolute",top:yOff+total/2,left:0,width:W,height:H,transformStyle:"preserve-3d",transform:`scale(${on?1.025:1})`,transition:"transform .3s ease"}}>
+
+                {/* FRONT FACE  z = +D/2 */}
+                <div onClick={()=>onClick(layer)} style={{position:"absolute",width:W,height:H,transform:`translateZ(${D/2}px)`,background:`linear-gradient(180deg,${s.top}cc 0%,${s.bg}ee 100%)`,border:`1px solid ${on?s.border:s.border+"44"}`,boxShadow:glow,cursor:"pointer",overflow:"hidden"}}>
+                  <div style={{position:"absolute",inset:0,background:`linear-gradient(180deg,rgba(150,230,255,${Math.max(0,0.12-i*0.02)}) 0%,transparent 60%)`,pointerEvents:"none"}} />
+                  {i===0&&<div style={{position:"absolute",top:0,left:0,right:0,height:14,background:"repeating-linear-gradient(90deg,rgba(255,255,255,0.08) 0px,rgba(255,255,255,0.08) 1px,transparent 1px,transparent 22px)",pointerEvents:"none"}} />}
+                  {dd.slice(0,8).map((d,di)=>(
+                    <span key={`${di}-${tick}`} style={{position:"absolute",left:d.x,top:`${d.y}%`,fontSize:d.size,lineHeight:1,pointerEvents:"none",filter:`drop-shadow(0 0 5px ${s.top}88)`}}>{d.emoji}</span>
+                  ))}
+                  <div style={{position:"absolute",bottom:7,right:10,textAlign:"right",zIndex:2}}>
+                    <div style={{color:on?"#fff":s.text,fontWeight:900,fontSize:12,letterSpacing:"0.12em",textShadow:`0 0 12px ${s.top}`}}>{layer.name}</div>
+                    <div style={{color:s.text+"88",fontSize:10,marginTop:1}}>{layer.depth}</div>
+                  </div>
+                </div>
+
+                {/* BACK FACE  z = -D/2 */}
+                <div onClick={()=>onClick(layer)} style={{position:"absolute",width:W,height:H,transform:`rotateY(180deg) translateZ(${D/2}px)`,background:`linear-gradient(180deg,${s.side}bb 0%,${s.side}99 100%)`,border:`1px solid ${s.border}22`,cursor:"pointer",overflow:"hidden",display:"flex",flexDirection:"column"}}>
+                  <div style={{position:"absolute",inset:0,background:`linear-gradient(180deg,rgba(150,230,255,${Math.max(0,0.12-i*0.02)}) 0%,transparent 60%)`,pointerEvents:"none"}} />
+                  {dd.slice(0,8).map((d,di)=>(
+                    <span key={`${di}-${tick}`} style={{position:"absolute",left:d.x,top:`${d.y}%`,fontSize:d.size,lineHeight:1,pointerEvents:"none",filter:`drop-shadow(0 0 5px ${s.top}88)`}}>{d.emoji}</span>
+                  ))}
+                  <div style={{position:"absolute",bottom:0,left:0,right:0,height:"35%",background:`linear-gradient(180deg,transparent 0%,${s.bg}dd 50%,${s.bg}ee 100%)`,border:`1px solid ${s.border}44`,borderTop:`2px solid ${s.top}66`,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"8px 12px",textAlign:"center",zIndex:2}}>
+                    <div style={{color:on?"#fff":s.text,fontWeight:900,fontSize:13,letterSpacing:"0.12em",textShadow:`0 0 12px ${s.top}`}}>{layer.name}</div>
+                    <div style={{color:s.text+"aa",fontSize:10,marginTop:2,letterSpacing:"0.08em"}}>{layer.depth}</div>
+                  </div>
+                </div>
+
+                {/* TOP FACE  y = 0 (top edge) */}
+                {/* Panel is W×D; centre it so transform-origin aligns with slab centre */}
+                <div onClick={()=>onClick(layer)} style={{position:"absolute",width:W,height:D,top:(H-D)/2,transform:`rotateX(-90deg) translateZ(${H/2}px)`,background:i===0?`linear-gradient(135deg,${s.top}ff 0%,${s.top}cc 50%,${s.top}aa 100%)`:`linear-gradient(135deg,${s.top}dd 0%,${s.top}99 100%)`,border:`1px solid ${on?s.top+"99":s.top+"44"}`,boxShadow:on?`0 0 20px ${s.top}44`:"none",cursor:"pointer",overflow:"hidden"}}>
+                  {i===0&&<div style={{position:"absolute",inset:0,background:"linear-gradient(90deg,transparent,rgba(255,255,255,0.14) 30%,transparent 60%,rgba(255,255,255,0.09) 80%,transparent)",backgroundSize:"60px 100%",animation:"waveShift 3s linear infinite"}} />}
+                </div>
+
+                {/* BOTTOM FACE  y = H (bottom edge) */}
+                <div onClick={()=>onClick(layer)} style={{position:"absolute",width:W,height:D,top:(H-D)/2,transform:`rotateX(90deg) translateZ(${H/2}px)`,background:`linear-gradient(135deg,${s.darkColor}bb 0%,${s.darkColor}77 100%)`,border:`1px solid ${s.border}22`,cursor:"pointer"}} />
+
+                {/* RIGHT FACE  x = +W/2 */}
+                {/* Panel is D×H; centre it at x=W/2 so rotateY(90) + translateZ(W/2) places it on the right edge */}
+                <div onClick={()=>onClick(layer)} style={{position:"absolute",width:D,height:H,left:(W-D)/2,transform:`rotateY(90deg) translateZ(${W/2}px)`,background:`linear-gradient(90deg,${s.side}cc,${s.side}88)`,border:`1px solid ${s.border}33`,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"flex-end",paddingRight:8,overflow:"hidden"}}>
+                  <div style={{textAlign:"right"}}>
+                    <div style={{color:s.text,fontWeight:800,fontSize:9,letterSpacing:"0.1em",opacity:.85}}>{layer.name}</div>
+                    <div style={{color:s.text,fontSize:8,opacity:.5,marginTop:2}}>{layer.depth}</div>
+                  </div>
+                </div>
+
+                {/* LEFT FACE  x = -W/2 */}
+                <div onClick={()=>onClick(layer)} style={{position:"absolute",width:D,height:H,left:(W-D)/2,transform:`rotateY(-90deg) translateZ(${W/2}px)`,background:`linear-gradient(90deg,${s.side}88,${s.side}cc)`,border:`1px solid ${s.border}33`,cursor:"pointer",display:"flex",alignItems:"center",paddingLeft:8,overflow:"hidden"}}>
+                  <div style={{textAlign:"left"}}>
+                    <div style={{color:s.text,fontWeight:800,fontSize:9,letterSpacing:"0.1em",opacity:.85}}>{layer.name}</div>
+                    <div style={{color:s.text,fontSize:8,opacity:.5,marginTop:2}}>{layer.depth}</div>
+                  </div>
+                </div>
+
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ── Right depth scale bar (when no layer selected) ── */
+function DepthBar() {
+  return (
+    <div style={{position:"absolute",right:14,top:"50%",transform:"translateY(-50%)",display:"flex",flexDirection:"column",alignItems:"flex-end",gap:4,pointerEvents:"none"}}>
+      <div style={{fontSize:10,fontWeight:700,color:"#336677",letterSpacing:"0.12em",marginBottom:4}}>DEPTH</div>
+      {["0 m","200 m","1,000 m","4,000 m","6,000 m","11,000 m"].map(l=>(
+        <div key={l} style={{display:"flex",alignItems:"center",gap:6}}>
+          <span style={{fontSize:10,color:"#335566"}}>{l}</span>
+          <div style={{width:8,height:1,background:"#224455"}} />
+        </div>
+      ))}
+      <div style={{width:5,height:180,borderRadius:4,marginTop:6,background:"linear-gradient(180deg,#00bbdd,#0077aa 20%,#004488 40%,#002255 60%,#001133 80%,#000611 100%)",boxShadow:"0 0 10px rgba(0,150,210,0.25)"}} />
+      <div style={{fontSize:10,color:"#224433",marginTop:4}}>11 km</div>
+    </div>
+  );
+}
+
+/* ── Root app ── */
+function App() {
+  const [activeLayer, setActiveLayer] = useState(null);
+  const handleSelect = layer => setActiveLayer(prev => prev?.id===layer.id ? null : layer);
+  return (
+    <div style={{position:"relative",width:"100vw",height:"100vh",overflow:"hidden",background:"#000f20"}}>
+      <Background />
+      <div style={{position:"relative",zIndex:1,width:"100%",height:"100vh"}}>
+        <OceanCube active={activeLayer?.id??null} onClick={handleSelect} />
+      </div>
+      <div style={{position:"fixed",inset:0,pointerEvents:"none",zIndex:10}}>
+        <div style={{position:"absolute",top:18,left:"50%",transform:"translateX(-50%)",textAlign:"center"}}>
+          <h1 style={{margin:0,fontSize:"clamp(32px,6vw,60px)",fontWeight:900,letterSpacing:"0.08em",textTransform:"uppercase",background:"linear-gradient(135deg,#ff8c00 0%,#ffd700 50%,#ff6600 100%)",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent",backgroundClip:"text",filter:"drop-shadow(0 2px 12px rgba(255,160,0,0.3))"}}>
+            PELAGIC ZONE
+          </h1>
+          <p style={{margin:"4px 0 0",fontSize:11,letterSpacing:"0.2em",color:"#3d8aaa",textShadow:"0 0 20px rgba(80,180,255,0.4)"}}>
+            EXPLORE THE OCEAN DEPTHS IN 3D
+          </p>
+        </div>
+        <ZoneLegend active={activeLayer?.id??null} onSelect={handleSelect} />
+        {activeLayer && <SpeciesCard layer={activeLayer} onClose={()=>setActiveLayer(null)} />}
+        {!activeLayer && <DepthBar />}
+        <div style={{position:"absolute",bottom:16,left:"50%",transform:"translateX(-50%)",display:"flex",alignItems:"center",gap:6,padding:"8px 18px",borderRadius:999,background:"rgba(0,15,40,0.72)",border:"1px solid rgba(80,160,210,0.15)",pointerEvents:"none"}}>
+          {[["↔ Drag","to rotate"],["⊕ Scroll","to zoom"],["→ Click layer","to explore"]].map(([a,b],i)=>(
+            <div key={i} style={{display:"flex",alignItems:"center",gap:5}}>
+              {i>0&&<div style={{width:1,height:12,background:"rgba(80,160,210,0.2)",margin:"0 4px"}} />}
+              <span style={{fontSize:10,color:"#5577aa"}}>{a}</span>
+              <span style={{fontSize:10,color:"#2a3f55"}}>{b}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
